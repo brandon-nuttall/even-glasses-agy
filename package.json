@@ -1,6 +1,6 @@
 {
   "name": "even-terminal-agy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Even Terminal bridge for Google Antigravity (agy) — run Antigravity on Even Realities G2 smart glasses + R1 ring.",
   "type": "module",
   "license": "MIT",
