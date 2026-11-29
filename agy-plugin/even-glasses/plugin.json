@@ -1,5 +1,7 @@
 {
   "name": "even-glasses",
+  "displayName": "Even Glasses",
+  "version": "0.1.3",
   "description": "Connect Google Antigravity to Even Realities G2 smart glasses and R1 ring via Even Terminal.",
   "repository": {
     "type": "git",
