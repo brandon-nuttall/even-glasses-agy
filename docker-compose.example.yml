@@ -1,0 +1,33 @@
+# Copy this file and replace the placeholders before use.
+# See docs/docker.md for the host ACP socket unit and verification steps.
+services:
+  even-terminal-agy:
+    image: even-terminal-agy:0.1.0
+    container_name: even-terminal-agy
+    user: "1000:1000"
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      HOME: /home/YOU
+      USER: YOU
+      LOGNAME: YOU
+      AGY_ACP_SOCKET: /run/agy/acp.sock
+    # Bind one host address; never 0.0.0.0 on a shared LAN.
+    ports:
+      - "<tailnet-ip>:3456:3456"
+    volumes:
+      # Mount the directory, not the socket file: the host unit recreates it.
+      - /run/user/1000/even-terminal-agy:/run/agy
+      # Read-only: the pairing token lives here. Never bake it into the image.
+      - /home/YOU/.even-terminal-agy/config.json:/config/config.json:ro
+    command:
+      - start
+      - --interface
+      - eth0
+      - --port
+      - "3456"
+      - --no-qr
+      - --config
+      - /config/config.json
+      - --cwd
+      - /home/YOU/workspace

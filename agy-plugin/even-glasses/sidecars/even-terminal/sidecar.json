@@ -1,0 +1,7 @@
+{
+  "display_name": "Even Glasses Bridge",
+  "description": "Runs the Even Terminal AGY bridge so Even Realities G2 glasses can stream and steer Antigravity sessions.",
+  "command": "even-terminal-agy",
+  "args": ["start", "--no-qr"],
+  "restart_policy": "on-failure"
+}
