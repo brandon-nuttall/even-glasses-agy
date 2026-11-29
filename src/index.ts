@@ -23,6 +23,7 @@ export type { AgyProviderConfig } from "./even/provider.js";
 export { AgySession, CANCEL_OPTION_LABEL } from "./even/session.js";
 export type { AgySessionOptions } from "./even/session.js";
 export {
+  MAX_SUMMARY_LENGTH,
   detailFromToolCall,
   formatToolStartName,
   normalizeToolDisplayName,

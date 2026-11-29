@@ -396,7 +396,7 @@ describe("AgySession", () => {
     });
     if (permReq?.type === "permission_request") {
       expect(permReq.detail).toContain("Check sentinel status");
-      expect(permReq.detail).toContain("[data]");
+      expect(permReq.detail).toContain("cwd: /home/user/project/data");
       expect(permReq.detail).toContain("subprocess.run('ls -la', shell=True)");
       expect(permReq.detail).not.toBe("Run run_workflow");
     }
