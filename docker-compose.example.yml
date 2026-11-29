@@ -2,7 +2,7 @@
 # See docs/docker.md for the host ACP socket unit and verification steps.
 services:
   even-terminal-agy:
-    image: even-terminal-agy:0.1.0
+    image: ghcr.io/brandon-nuttall/even-terminal-agy:latest
     container_name: even-terminal-agy
     user: "1000:1000"
     working_dir: /app

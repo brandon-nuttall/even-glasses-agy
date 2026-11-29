@@ -8,10 +8,18 @@ login state out of the image and out of the container.
 The bridge's own pairing config is still mounted read-only. It holds the Even
 Terminal token, not the Google credential.
 
-## Build
+## Image (GHCR or local build)
+
+Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published to GitHub Container Registry on each release:
 
 ```sh
-docker build -t even-terminal-agy:0.1.0 .
+docker pull ghcr.io/brandon-nuttall/even-terminal-agy:latest
+```
+
+Or build locally from source:
+
+```sh
+docker build -t even-terminal-agy:0.1.3 .
 ```
 
 The multi-stage image compiles TypeScript during the build, installs production
@@ -73,7 +81,7 @@ docker run -d --name even-terminal-agy \
   -p <tailnet-ip>:3456:3456 \
   -v /run/user/1000/even-terminal-agy:/run/agy \
   -v /home/YOU/.even-terminal-agy/config.json:/config/config.json:ro \
-  even-terminal-agy:0.1.0 \
+  ghcr.io/brandon-nuttall/even-terminal-agy:latest \
   start --interface eth0 --port 3456 --no-qr \
     --config /config/config.json --cwd /home/YOU/workspace
 ```
