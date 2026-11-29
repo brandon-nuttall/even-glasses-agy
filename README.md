@@ -26,7 +26,7 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
   - `/model` or `"switch model to claude opus"` — list or switch models (with typo-tolerant fuzzy matching for voice)
   - `/effort <low|medium|high|xhigh>` or `"set effort to xhigh"` — switch thinking level
   - `/mode <default|accept-edits|plan>` or `"switch mode to accept edits"` — switch permission mode
-- **Flexible Deployment**: Run on demand via `npx` (default), or run always-on via **either** the included Antigravity Desktop App sidecar (`agy-plugin/even-glasses/`) **or** the prebuilt Docker image (`ghcr.io/brandon-nuttall/even-terminal-agy`).
+- **Flexible Deployment**: Durable global CLI install (`npm install -g`, default), or run always-on via **either** the included Antigravity Desktop App sidecar (`agy-plugin/even-glasses/`) **or** the prebuilt Docker image (`ghcr.io/brandon-nuttall/even-terminal-agy`).
 
 ## Requirements
 
@@ -37,29 +37,31 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
 
 ## Quick Start (Recommended Default)
 
-The easiest and recommended way to get started is running the CLI directly via **`npx`** (or installing globally with `npm install -g`). This starts the bridge in your terminal, auto-creates `~/.even-terminal-agy/config.json`, and prints the pairing QR code:
+The recommended default is a durable global install via **`npm install -g`**. This puts `even-terminal-agy` permanently on your `PATH`, auto-creates `~/.even-terminal-agy/config.json` on first run, and also prepares the package for the Antigravity Desktop Sidecar if you enable it later:
 
 ```bash
-# 1. Verify your environment and `agy acp` connection:
-npx even-terminal-agy doctor
-
-# 2. Start the bridge and scan the QR code in Even App → Terminal Mode:
-npx even-terminal-agy --lan        # same Wi-Fi LAN
-npx even-terminal-agy --tailscale  # over Tailscale (recommended away from desk)
-```
-
-Or install globally so `even-terminal-agy` is always on your `PATH` (also required if you use the Antigravity Desktop Sidecar below):
-
-```bash
+# 1. Install globally:
 npm install -g even-terminal-agy
+
+# 2. Verify your environment and `agy acp` connection:
 even-terminal-agy doctor
-even-terminal-agy --tailscale
+
+# 3. Start the bridge and scan the QR code in Even App → Terminal Mode:
+even-terminal-agy --lan        # same Wi-Fi LAN
+even-terminal-agy --tailscale  # over Tailscale (recommended away from desk)
 ```
 
 Run a one-shot live ACP sanity probe from your terminal:
 
 ```bash
-npx even-terminal-agy probe "Reply with only OK"
+even-terminal-agy probe "Reply with only OK"
+```
+
+Want to try it once without installing globally? You can run it ephemerally with `npx`:
+
+```bash
+npx even-terminal-agy doctor
+npx even-terminal-agy --tailscale
 ```
 
 <details>
@@ -70,7 +72,7 @@ git clone https://github.com/brandon-nuttall/even-terminal-agy.git
 cd even-terminal-agy
 npm install
 npm run build
-npm link   # optional: installs `even-terminal-agy` globally on PATH
+npm link   # installs `even-terminal-agy` globally on PATH
 ```
 
 </details>
@@ -81,7 +83,7 @@ Running `even-terminal-agy` in a terminal works great interactively. If you want
 
 | Setup | Best for | How it runs |
 | --- | --- | --- |
-| **CLI (`npx` / global)** *(default)* | Quick start, first-time QR pairing, ad-hoc sessions | Runs in your terminal foreground |
+| **Global CLI (`npm install -g`)** *(default)* | Quick start, durable CLI install, QR pairing, ad-hoc sessions | Runs in your terminal foreground |
 | **Option A: Antigravity Desktop Sidecar** | macOS / Linux / Windows desktop users | Starts and stops automatically with the Antigravity Desktop App |
 | **Option B: Docker + Host ACP Socket** | Always-on Linux workstations & home servers | Runs 24/7 in Docker via `ghcr.io/brandon-nuttall/even-terminal-agy` |
 
