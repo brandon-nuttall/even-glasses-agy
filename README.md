@@ -20,13 +20,13 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
 - **Official ACP Backend (`agy acp`)**: Uses Antigravity CLI's native Agent Client Protocol JSON-RPC stdio server (`agy acp`) for real-time streaming, tool calls, session persistence, and cached Google/Enterprise auth.
 - **Full Even Terminal Wire Compatibility**: Implements the `/api/*` REST + `/api/events` SSE contract (`status`, `text_delta`, `tool_start`, `tool_end`, `task_progress`, `running_stats`, `permission_request`, `permission_result`, `user_question`, `question_answer`, `user_prompt`, `notification`, `result`, `error`) with 500-event ring buffer replay and 15s heartbeats.
 - **QR Code Pairing (LAN & Tailscale)**: Prints a scannable pairing QR code (`http://<host>:<port>?token=<token>&defaultProvider=claude`) ready for the Even App's Terminal Mode scanner.
-- **Hands-Free Approvals & Questions**: Approving/denying tool calls (`allow_once`, `allow_always`, `reject_once`) and answering selectable elicitation prompts work directly from the G2 + R1 ring (with safe conversational fallback for freeform prompts and an escape `✕ Cancel` option).
-- **Voice & Slash Controls**: Switch models, thinking effort, or permission mode directly from the glasses without wasting an LLM turn:
-  - `/status` — active session, model, mode, and tier
-  - `/model` or `"switch model to claude opus"` — list or switch models
+- **Hands-Free Approvals & Questions**: Approving or denying tool calls and answering selectable elicitation prompts work directly from the G2 + R1 ring (with safe conversational fallback for freeform prompts and an escape `✕ Cancel` option; use `/mode accept-edits` or `--dangerously-skip-permissions` to reduce prompts).
+- **Voice & Slash Controls**: Intercepted directly in the bridge before hitting the LLM (zero tokens, instant reply) so you can inspect or steer the session from the glasses:
+  - `/status` *(slash only)* — active session, model, mode, and tier
+  - `/model` or `"switch model to claude opus"` — list or switch models (with typo-tolerant fuzzy matching for voice)
   - `/effort <low|medium|high|xhigh>` or `"set effort to xhigh"` — switch thinking level
-  - `/mode <default|accept-edits|plan>` — switch permission mode
-- **Antigravity App Plugin & Sidecar**: Includes `agy-plugin/even-glasses/` so the bridge can run automatically as an Antigravity App sidecar.
+  - `/mode <default|accept-edits|plan>` or `"switch mode to accept edits"` — switch permission mode
+- **Flexible Deployment**: Run on demand via `npx` (default), or run always-on via **either** the included Antigravity Desktop App sidecar (`agy-plugin/even-glasses/`) **or** the prebuilt Docker image (`ghcr.io/brandon-nuttall/even-terminal-agy`).
 
 ## Requirements
 
@@ -35,20 +35,20 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
 - **Even Realities G2** (+ optional R1 ring) paired with the **Even App**
 - Optional: **Tailscale** on your workstation and phone for cellular / away-from-desk access
 
-## Quick Start
+## Quick Start (Recommended Default)
 
-Run directly with `npx` (no clone required):
+The easiest and recommended way to get started is running the CLI directly via **`npx`** (or installing globally with `npm install -g`). This starts the bridge in your terminal, auto-creates `~/.even-terminal-agy/config.json`, and prints the pairing QR code:
 
 ```bash
-# Verify your environment and `agy acp` connection:
+# 1. Verify your environment and `agy acp` connection:
 npx even-terminal-agy doctor
 
-# Start the bridge and scan the QR code in Even App → Terminal Mode:
+# 2. Start the bridge and scan the QR code in Even App → Terminal Mode:
 npx even-terminal-agy --lan        # same Wi-Fi LAN
 npx even-terminal-agy --tailscale  # over Tailscale (recommended away from desk)
 ```
 
-Or install globally:
+Or install globally so `even-terminal-agy` is always on your `PATH` (also required if you use the Antigravity Desktop Sidecar below):
 
 ```bash
 npm install -g even-terminal-agy
@@ -75,18 +75,69 @@ npm link   # optional: installs `even-terminal-agy` globally on PATH
 
 </details>
 
-## Docker
+## Running Always-On (Choose One)
+
+Running `even-terminal-agy` in a terminal works great interactively. If you want the bridge running automatically in the background, choose **either** the **Antigravity Desktop Sidecar** **or** **Docker** — **do not run both at the same time** (both bind port `3456` by default):
+
+| Setup | Best for | How it runs |
+| --- | --- | --- |
+| **CLI (`npx` / global)** *(default)* | Quick start, first-time QR pairing, ad-hoc sessions | Runs in your terminal foreground |
+| **Option A: Antigravity Desktop Sidecar** | macOS / Linux / Windows desktop users | Starts and stops automatically with the Antigravity Desktop App |
+| **Option B: Docker + Host ACP Socket** | Always-on Linux workstations & home servers | Runs 24/7 in Docker via `ghcr.io/brandon-nuttall/even-terminal-agy` |
+
+### Option A: Antigravity Desktop App Sidecar
+
+Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity Desktop App is open (restarts on crash, stops when you quit the app):
+
+1. Install the CLI globally (`npm install -g even-terminal-agy`, or `npm link` from a source checkout).
+2. Save your preferred network mode and pair once interactively (since the sidecar runs headless with `--no-qr`):
+
+   ```bash
+   even-terminal-agy config network tailscale   # or: lan
+   even-terminal-agy --tailscale                # scan the QR code once, then Ctrl+C
+   ```
+
+3. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`:
+
+   ```bash
+   mkdir -p ~/.gemini/config/plugins
+   # If installed globally via npm:
+   ln -s "$(npm root -g)/even-terminal-agy/agy-plugin/even-glasses" ~/.gemini/config/plugins/even-glasses
+   # Or from a local git clone:
+   # ln -s "$(pwd)/agy-plugin/even-glasses" ~/.gemini/config/plugins/even-glasses
+   ```
+
+4. Enable the plugin and sidecar in `~/.gemini/config/config.json`:
+
+   ```json
+   {
+     "plugins": {
+       "even-glasses": { "enabled": true }
+     },
+     "sidecars": {
+       "even-glasses/even-terminal": { "enabled": true }
+     }
+   }
+   ```
+
+### Option B: Docker + Host ACP Socket
+
+Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published on every release:
+
+```bash
+docker pull ghcr.io/brandon-nuttall/even-terminal-agy:latest
+```
 
 The image carries only the Node bridge. Antigravity stays authenticated on the
-host: a small host service exposes `agy acp` through a private Unix socket, and
-the container connects through `AGY_ACP_SOCKET`. No Google login, token, or
-Antigravity profile is mounted into the container. The only host secret the
-container reads is the bridge config with its own pairing token, mounted
-read-only.
+host: a small host systemd service exposes `agy acp` through a private Unix
+socket, and the container connects through `AGY_ACP_SOCKET`. No Google login,
+token, or Antigravity profile is mounted into the container — the only host
+secret the container reads is `~/.even-terminal-agy/config.json` (mounted
+read-only).
 
-See [docs/docker.md](docs/docker.md) for the host unit, the build, and the
-verification steps.
-[`docker-compose.example.yml`](docker-compose.example.yml) is a starting point.
+See [docs/docker.md](docs/docker.md) for the host unit, compose/run commands,
+and verification steps. [`docker-compose.example.yml`](docker-compose.example.yml)
+is a ready-to-edit starting point.
 
 ## Prior art
 
@@ -145,31 +196,6 @@ Environment variables:
 | `PROJECT_DIR` | Default workspace directory (overridden by `--cwd`). |
 | `EVEN_TERMINAL_NAME` | Display name shown in the Even App (overridden by `--name`). |
 | `TAILSCALE_SOCKET` | Custom `tailscaled.sock` path when running userspace `tailscaled`. |
-
-## Antigravity App Sidecar & Skill Plugin
-
-To run `even-terminal-agy` automatically whenever Antigravity Desktop App is running:
-
-1. Install the CLI globally (`npm install -g even-terminal-agy`, or `npm link` from a source checkout).
-2. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`:
-
-   ```bash
-   mkdir -p ~/.gemini/config/plugins
-   ln -s "$(pwd)/agy-plugin/even-glasses" ~/.gemini/config/plugins/even-glasses
-   ```
-
-3. Enable the plugin and sidecar in `~/.gemini/config/config.json`:
-
-   ```json
-   {
-     "plugins": {
-       "even-glasses": { "enabled": true }
-     },
-     "sidecars": {
-       "even-glasses/even-terminal": { "enabled": true }
-     }
-   }
-   ```
 
 ## Development & Testing
 
