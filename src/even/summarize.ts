@@ -80,7 +80,17 @@ export function normalizeToolDisplayName(
       case "read_url_content":
         return "WebFetch";
       case "invoke_subagent":
+      case "define_subagent":
+      case "manage_subagents":
         return "Agent";
+      case "run_workflow":
+        return "Workflow";
+      case "update_steps":
+        return "Steps";
+      case "manage_task":
+        return "Task";
+      case "schedule":
+        return "Schedule";
       default:
         return raw;
     }
@@ -110,6 +120,45 @@ export function normalizeToolDisplayName(
   }
 }
 
+function extractWorkflowScriptPreview(script: string): string {
+  const lines = script.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith("#")) continue;
+    if (/^(?:import|from)\s+/.test(line)) continue;
+    return line;
+  }
+  return oneLine(script);
+}
+
+function isRedundantRunTitle(title: string, rawName?: string | null, displayName?: string): boolean {
+  const lower = title.toLowerCase();
+  const candidates = [rawName?.trim().toLowerCase(), displayName?.trim().toLowerCase()].filter(
+    (v): v is string => Boolean(v),
+  );
+  return candidates.some((c) => lower === c || lower === `run ${c}`);
+}
+
+/**
+ * Format the label emitted on `tool_start` so long-running or composite tools
+ * like `run_workflow` immediately show what they are doing on the glasses HUD.
+ */
+export function formatToolStartName(
+  name?: string | null,
+  kind?: ToolKind | null,
+  title?: string | null,
+  rawInput?: unknown,
+  locations?: ToolCallLocation[] | null,
+): string {
+  const displayName = normalizeToolDisplayName(name, kind, title);
+  if (displayName === "Workflow" || displayName === "Steps" || displayName === "Task" || displayName === "Schedule") {
+    const summary = summarizeAgyToolCall(name, kind, title, rawInput, locations);
+    return truncateText(summary, 48) || displayName;
+  }
+  return displayName;
+}
+
 /**
  * Summarize an Antigravity ACP tool call into a concise single-line label
  * optimized for the Even G2 576x288 HUD.
@@ -130,6 +179,48 @@ export function summarizeAgyToolCall(
   const file = firstPath ? baseFileName(firstPath) : "";
 
   switch (displayName) {
+    case "Workflow": {
+      const desc = pickString(input, "Description", "description", "toolSummary");
+      if (desc) return `Workflow: ${truncateText(desc, 48)}`;
+      const scriptPath = pickString(input, "ScriptPath", "script_path");
+      if (scriptPath) return `Workflow ${baseFileName(scriptPath)}`;
+      const script = pickString(input, "Script", "script");
+      if (script) {
+        const preview = extractWorkflowScriptPreview(script);
+        if (preview) return `Workflow: ${truncateText(preview, 48)}`;
+      }
+      break;
+    }
+    case "Steps": {
+      const steps = Array.isArray(input.steps) ? input.steps : [];
+      if (steps.length > 0) {
+        const total = steps.length;
+        const done = steps.filter(
+          (s) => s && typeof s === "object" && (s as Record<string, unknown>).status === "done",
+        ).length;
+        const active = steps.find(
+          (s) => s && typeof s === "object" && (s as Record<string, unknown>).status === "in_progress",
+        ) as Record<string, unknown> | undefined;
+        const activeTitle = typeof active?.title === "string" ? active.title.trim() : "";
+        if (activeTitle) {
+          return `Steps (${done}/${total}): ${truncateText(activeTitle, 40)}`;
+        }
+        return done === total ? `Steps (${done}/${total}): All done` : `Steps (${done}/${total})`;
+      }
+      break;
+    }
+    case "Task": {
+      const action = pickString(input, "Action", "action");
+      const taskId = pickString(input, "TaskId", "task_id");
+      if (action && taskId) return `Task ${action} ${truncateText(taskId, 28)}`;
+      if (action) return `Task ${action}`;
+      break;
+    }
+    case "Schedule": {
+      const prompt = pickString(input, "Prompt", "prompt");
+      if (prompt) return `Schedule: ${truncateText(prompt, 44)}`;
+      break;
+    }
     case "Bash": {
       const cmd = pickString(input, "CommandLine", "command", "cmd", "toolSummary");
       if (cmd) return `Bash ${truncateText(cmd, 48)}`;
@@ -207,7 +298,7 @@ export function summarizeAgyToolCall(
   }
 
   const cleanTitle = oneLine(title);
-  if (cleanTitle) {
+  if (cleanTitle && !isRedundantRunTitle(cleanTitle, name, displayName)) {
     if (cleanTitle.toLowerCase().startsWith(displayName.toLowerCase())) {
       return truncateText(cleanTitle, 56);
     }
@@ -223,10 +314,29 @@ export function detailFromToolCall(
   locations?: ToolCallLocation[] | null,
 ): string {
   const input = asRecord(rawInput);
+  const workflowDesc = pickString(input, "Description", "description");
+  const workflowScriptPath = pickString(input, "ScriptPath", "script_path");
+  const workflowScript = pickString(input, "Script", "script");
+  if (workflowDesc || workflowScriptPath || workflowScript) {
+    const parts: string[] = [];
+    if (workflowDesc) parts.push(workflowDesc);
+    const cwd = pickString(input, "Cwd", "cwd");
+    const cwdPrefix = cwd ? `[${baseFileName(cwd)}] ` : "";
+    if (workflowScriptPath) {
+      parts.push(`${cwdPrefix}${workflowScriptPath}`);
+    } else if (workflowScript) {
+      const preview = extractWorkflowScriptPreview(workflowScript);
+      if (preview) parts.push(`${cwdPrefix}${preview}`);
+    }
+    const joined = parts.join(" — ");
+    return joined.length > 220 ? `${joined.slice(0, 217)}...` : joined;
+  }
+
   const candidate = pickString(
     input,
     "CommandLine",
     "command",
+    "toolSummary",
     "TargetFile",
     "file_path",
     "Path",
@@ -291,6 +401,15 @@ export function stringifyToolOutput(
     }
     if (typeof rec.output === "string") {
       return rec.output || undefined;
+    }
+    if (typeof rec.Output === "string") {
+      return rec.Output || undefined;
+    }
+    if (typeof rec.result === "string") {
+      return rec.result || undefined;
+    }
+    if (typeof rec.text === "string") {
+      return rec.text || undefined;
     }
   }
 

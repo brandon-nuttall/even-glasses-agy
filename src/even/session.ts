@@ -20,6 +20,7 @@ import { findConfigOption, matchConfigOptionValue, parseGlassesCommand } from ".
 import type { Emit, HistoryItem, ProviderDecision, SessionState, WireProvider } from "./events.js";
 import {
   detailFromToolCall,
+  formatToolStartName,
   normalizeToolDisplayName,
   stringifyToolOutput,
   summarizeAgyToolCall,
@@ -31,6 +32,7 @@ const MAX_HISTORY_STORED = 40;
 
 interface TrackedToolCall {
   toolCallId: string;
+  rawName?: string | null;
   name: string;
   kind?: ToolKind | null;
   title?: string | null;
@@ -370,8 +372,16 @@ export class AgySession {
         const id = String(update.toolCallId ?? "");
         if (!id) break;
         const displayName = normalizeToolDisplayName(update.name, update.kind, update.title);
+        const startName = formatToolStartName(
+          update.name,
+          update.kind,
+          update.title,
+          update.rawInput,
+          update.locations,
+        );
         const tracked: TrackedToolCall = {
           toolCallId: id,
+          rawName: update.name,
           name: displayName,
           kind: update.kind,
           title: update.title,
@@ -383,7 +393,8 @@ export class AgySession {
           ended: false,
         };
         this.toolCalls.set(id, tracked);
-        this.emitMsg({ type: "tool_start", name: displayName, toolId: id });
+        this.emitMsg({ type: "tool_start", name: startName, toolId: id });
+        this.maybeEmitStepsProgress(tracked);
         if (update.status === "completed" || update.status === "failed") {
           this.finishTrackedTool(tracked);
         }
@@ -398,8 +409,16 @@ export class AgySession {
         if (!existing) {
           this.closeOpenBlock();
           const displayName = normalizeToolDisplayName(update.name, update.kind, update.title);
+          const startName = formatToolStartName(
+            update.name,
+            update.kind,
+            update.title,
+            update.rawInput,
+            update.locations,
+          );
           tracked = {
             toolCallId: id,
+            rawName: update.name,
             name: displayName,
             kind: update.kind,
             title: update.title,
@@ -411,10 +430,11 @@ export class AgySession {
             ended: false,
           };
           this.toolCalls.set(id, tracked);
-          this.emitMsg({ type: "tool_start", name: displayName, toolId: id });
+          this.emitMsg({ type: "tool_start", name: startName, toolId: id });
         } else {
           tracked = existing;
           if (update.name) {
+            tracked.rawName = update.name;
             tracked.name = normalizeToolDisplayName(update.name, update.kind ?? tracked.kind, update.title ?? tracked.title);
           }
           if (update.kind !== undefined) tracked.kind = update.kind;
@@ -423,6 +443,9 @@ export class AgySession {
           if (update.rawOutput !== undefined) tracked.rawOutput = update.rawOutput;
           if (update.content !== undefined) tracked.content = update.content;
           if (update.locations !== undefined) tracked.locations = update.locations;
+        }
+        if (update.rawInput !== undefined) {
+          this.maybeEmitStepsProgress(tracked);
         }
         if (update.status === "completed" || update.status === "failed") {
           this.finishTrackedTool(tracked);
@@ -509,15 +532,21 @@ export class AgySession {
     this.closeOpenBlock();
 
     const tc = req.toolCall;
-    const toolName = normalizeToolDisplayName(tc?.name, tc?.kind, tc?.title);
-    const description = summarizeAgyToolCall(
-      tc?.name,
-      tc?.kind,
-      tc?.title,
-      tc?.rawInput,
-      tc?.locations,
-    );
-    const detail = detailFromToolCall(tc?.title, tc?.rawInput, tc?.locations);
+    const tracked = tc?.toolCallId ? this.toolCalls.get(String(tc.toolCallId)) : undefined;
+    const rawName = tc?.name ?? tracked?.rawName ?? tracked?.name;
+    const kind = tc?.kind ?? tracked?.kind;
+    const title = tc?.title ?? tracked?.title;
+    const rawInput = tc?.rawInput ?? tracked?.rawInput;
+    const locations = tc?.locations ?? tracked?.locations;
+
+    if (tracked) {
+      if (tc?.rawInput !== undefined && tracked.rawInput === undefined) tracked.rawInput = tc.rawInput;
+      if (tc?.locations !== undefined && tracked.locations === undefined) tracked.locations = tc.locations;
+    }
+
+    const toolName = normalizeToolDisplayName(rawName, kind, title);
+    const description = summarizeAgyToolCall(rawName, kind, title, rawInput, locations);
+    const detail = detailFromToolCall(title, rawInput, locations);
     const toolUseId = String(tc?.toolCallId ?? `perm-${Date.now()}`);
 
     const { wireOptions, optionByKey } = mapPermissionOptions(req.options);
@@ -846,11 +875,38 @@ export class AgySession {
     }
   }
 
+  private maybeEmitStepsProgress(tracked: TrackedToolCall): void {
+    if (tracked.name !== "Steps") return;
+    if (!tracked.rawInput || typeof tracked.rawInput !== "object" || Array.isArray(tracked.rawInput)) return;
+    const steps = (tracked.rawInput as Record<string, unknown>).steps;
+    if (!Array.isArray(steps) || steps.length === 0) return;
+
+    const total = steps.length;
+    let completed = 0;
+    let current = "";
+    for (const s of steps) {
+      if (!s || typeof s !== "object") continue;
+      const rec = s as Record<string, unknown>;
+      if (rec.status === "done") completed += 1;
+      if (!current && rec.status === "in_progress" && typeof rec.title === "string") {
+        current = rec.title.trim();
+      }
+    }
+    if (!current) {
+      const firstTitle =
+        steps[0] && typeof steps[0] === "object" && typeof (steps[0] as Record<string, unknown>).title === "string"
+          ? String((steps[0] as Record<string, unknown>).title).trim()
+          : "";
+      current = completed === total ? "All done" : firstTitle;
+    }
+    this.emitMsg({ type: "task_progress", completed, total, current });
+  }
+
   private finishTrackedTool(tracked: TrackedToolCall): void {
     if (tracked.ended) return;
     tracked.ended = true;
     const summary = summarizeAgyToolCall(
-      tracked.name,
+      tracked.rawName ?? tracked.name,
       tracked.kind,
       tracked.title,
       tracked.rawInput,

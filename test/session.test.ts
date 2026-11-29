@@ -348,4 +348,115 @@ describe("AgySession", () => {
     expect(harness.sentRequests.some((r) => r.method === "session/cancel")).toBe(true);
     client.stop();
   });
+
+  it("surfaces run_workflow description and script details across tool_start, permission_request, and tool_end", async () => {
+    const { client, session, events } = createTestSession();
+    await session.startNew();
+
+    // 1. tool_call arrives with rawInput (Description + Script + Cwd)
+    session.handleUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "tc-wf-1",
+      name: "run_workflow",
+      title: "Run run_workflow",
+      rawInput: {
+        Cwd: "/home/user/project/data",
+        Description: "Check sentinel status",
+        Script: "import subprocess\n# run check\nsubprocess.run('ls -la', shell=True)",
+      },
+      status: "in_progress",
+    });
+
+    const startEvt = events.find((e) => e.type === "tool_start");
+    expect(startEvt).toEqual({
+      type: "tool_start",
+      name: "Workflow: Check sentinel status",
+      toolId: "tc-wf-1",
+    });
+
+    // 2. permission_request omits rawInput and only sends toolCallId + generic title
+    const permPromise = session.handlePermissionRequest({
+      sessionId: "sess-1",
+      toolCall: {
+        toolCallId: "tc-wf-1",
+        name: "run_workflow",
+        title: "Run run_workflow",
+      },
+      options: [
+        { optionId: "allow-1", name: "Allow", kind: "allow_once" },
+        { optionId: "deny-1", name: "Deny", kind: "reject_once" },
+      ],
+    });
+
+    const permReq = events.find((e) => e.type === "permission_request");
+    expect(permReq).toMatchObject({
+      type: "permission_request",
+      toolName: "Workflow",
+      description: "Workflow: Check sentinel status",
+    });
+    if (permReq?.type === "permission_request") {
+      expect(permReq.detail).toContain("Check sentinel status");
+      expect(permReq.detail).toContain("[data]");
+      expect(permReq.detail).toContain("subprocess.run('ls -la', shell=True)");
+      expect(permReq.detail).not.toBe("Run run_workflow");
+    }
+
+    session.respondPermission("allow");
+    expect(await permPromise).toEqual({ outcome: { outcome: "selected", optionId: "allow-1" } });
+
+    const permResult = events.find((e) => e.type === "permission_result");
+    expect(permResult).toMatchObject({
+      type: "permission_result",
+      toolName: "Workflow",
+      summary: "Workflow: Check sentinel status",
+      decision: "allowed",
+    });
+
+    // 3. tool_call_update completes the workflow
+    session.handleUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "tc-wf-1",
+      status: "completed",
+      rawOutput: { Output: "ALL_OK" },
+    });
+
+    const endEvt = events.find((e) => e.type === "tool_end");
+    expect(endEvt).toMatchObject({
+      type: "tool_end",
+      name: "Workflow",
+      toolId: "tc-wf-1",
+      summary: "Workflow: Check sentinel status",
+      detail: { output: "ALL_OK" },
+    });
+
+    // 4. update_steps surfaces concise step summary and emits task_progress
+    session.handleUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "tc-steps-1",
+      name: "update_steps",
+      title: "Run update_steps",
+      rawInput: {
+        steps: [
+          { title: "Inspect payloads", status: "done" },
+          { title: "Update summarizer", status: "in_progress" },
+          { title: "Run tests", status: "pending" },
+        ],
+      },
+      status: "completed",
+    });
+
+    expect(events).toContainEqual({
+      type: "task_progress",
+      completed: 1,
+      total: 3,
+      current: "Update summarizer",
+    });
+    const stepsEnd = events.find((e) => e.type === "tool_end" && e.toolId === "tc-steps-1");
+    expect(stepsEnd).toMatchObject({
+      name: "Steps",
+      summary: "Steps (1/3): Update summarizer",
+    });
+
+    client.stop();
+  });
 });

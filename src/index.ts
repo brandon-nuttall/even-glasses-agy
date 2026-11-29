@@ -24,6 +24,7 @@ export { AgySession, CANCEL_OPTION_LABEL } from "./even/session.js";
 export type { AgySessionOptions } from "./even/session.js";
 export {
   detailFromToolCall,
+  formatToolStartName,
   normalizeToolDisplayName,
   stringifyToolOutput,
   summarizeAgyToolCall,
