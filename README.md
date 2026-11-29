@@ -26,7 +26,7 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
   - `/model` or `"switch model to claude opus"` — list or switch models (with typo-tolerant fuzzy matching for voice)
   - `/effort <low|medium|high|xhigh>` or `"set effort to xhigh"` — switch thinking level
   - `/mode <default|accept-edits|plan>` or `"switch mode to accept edits"` — switch permission mode
-- **Flexible Deployment**: Durable global CLI install (`npm install -g`, default), or run always-on via **either** the included Antigravity Desktop App sidecar (`agy-plugin/even-glasses/`) **or** the prebuilt Docker image (`ghcr.io/brandon-nuttall/even-terminal-agy`).
+- **Flexible Deployment**: Run automatically as an **Antigravity Desktop App sidecar** (recommended), or deploy 24/7 in **Docker** (`ghcr.io/brandon-nuttall/even-terminal-agy`) over a host ACP socket.
 
 ## Requirements
 
@@ -35,64 +35,22 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
 - **Even Realities G2** (+ optional R1 ring) paired with the **Even App**
 - Optional: **Tailscale** on your workstation and phone for cellular / away-from-desk access
 
-## Quick Start (Recommended Default)
+## Installation
 
-The recommended default is a durable global install via **`npm install -g`**. This puts `even-terminal-agy` permanently on your `PATH`, auto-creates `~/.even-terminal-agy/config.json` on first run, and also prepares the package for the Antigravity Desktop Sidecar if you enable it later:
+Choose **one** of the two installation methods below — **do not run both at the same time** (both bind port `3456` by default):
 
-```bash
-# 1. Install globally:
-npm install -g even-terminal-agy
-
-# 2. Verify your environment and `agy acp` connection:
-even-terminal-agy doctor
-
-# 3. Start the bridge and scan the QR code in Even App → Terminal Mode:
-even-terminal-agy --lan        # same Wi-Fi LAN
-even-terminal-agy --tailscale  # over Tailscale (recommended away from desk)
-```
-
-Run a one-shot live ACP sanity probe from your terminal:
-
-```bash
-even-terminal-agy probe "Reply with only OK"
-```
-
-Want to try it once without installing globally? You can run it ephemerally with `npx`:
-
-```bash
-npx even-terminal-agy doctor
-npx even-terminal-agy --tailscale
-```
-
-<details>
-<summary>Install from source</summary>
-
-```bash
-git clone https://github.com/brandon-nuttall/even-terminal-agy.git
-cd even-terminal-agy
-npm install
-npm run build
-npm link   # installs `even-terminal-agy` globally on PATH
-```
-
-</details>
-
-## Running Always-On (Choose One)
-
-Running `even-terminal-agy` in a terminal works great interactively. If you want the bridge running automatically in the background, choose **either** the **Antigravity Desktop Sidecar** **or** **Docker** — **do not run both at the same time** (both bind port `3456` by default):
-
-| Setup | Best for | How it runs |
-| --- | --- | --- |
-| **Global CLI (`npm install -g`)** *(default)* | Quick start, durable CLI install, QR pairing, ad-hoc sessions | Runs in your terminal foreground |
-| **Option A: Antigravity Desktop Sidecar** | macOS / Linux / Windows desktop users | Starts and stops automatically with the Antigravity Desktop App |
-| **Option B: Docker + Host ACP Socket** | Always-on Linux workstations & home servers | Runs 24/7 in Docker via `ghcr.io/brandon-nuttall/even-terminal-agy` |
-
-### Option A: Antigravity Desktop App Sidecar
+### Preferred: Antigravity Desktop App Sidecar
 
 Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity Desktop App is open (hot-starts on enable, restarts on crash, and stops cleanly when you quit the app):
 
-1. Install the CLI globally (`npm install -g even-terminal-agy`, or `npm link` from a source checkout).
-2. Save your preferred network mode and pair once interactively (since the sidecar runs headless with `--no-qr`):
+1. Install the CLI globally and verify your `agy acp` connection:
+
+   ```bash
+   npm install -g even-terminal-agy
+   even-terminal-agy doctor
+   ```
+
+2. Save your preferred network mode and pair once interactively in **Even App → Terminal Mode** (since the sidecar runs headless with `--no-qr`):
 
    ```bash
    even-terminal-agy config network tailscale   # or: lan
@@ -105,13 +63,25 @@ Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity De
    even-terminal-agy sidecar install
    ```
 
-   Use `even-terminal-agy sidecar status` to inspect or `even-terminal-agy sidecar uninstall` to disable and remove it cleanly.
+   Use `even-terminal-agy sidecar status` to check status, `even-terminal-agy sidecar uninstall` to disable and remove it cleanly, or `even-terminal-agy probe "Reply with only OK"` for a one-shot ACP sanity check.
 
 <details>
-<summary>Manual sidecar setup (what <code>sidecar install</code> does)</summary>
+<summary>Install from source or configure the sidecar manually</summary>
 
-1. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`.
-2. Merge into `~/.gemini/config/config.json`:
+From source:
+
+```bash
+git clone https://github.com/brandon-nuttall/even-terminal-agy.git
+cd even-terminal-agy
+npm install
+npm run build
+npm link
+```
+
+What `even-terminal-agy sidecar install` automates:
+
+1. Symlinks `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`.
+2. Merges into `~/.gemini/config/config.json`:
 
    ```json
    {
@@ -126,9 +96,9 @@ Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity De
 
 </details>
 
-### Option B: Docker + Host ACP Socket
+### Alternate: Docker + Host ACP Socket
 
-Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published on every release:
+Best for always-on Linux workstations and home servers. Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) images are published on every release:
 
 ```bash
 docker pull ghcr.io/brandon-nuttall/even-terminal-agy:latest
@@ -144,14 +114,6 @@ read-only).
 See [docs/docker.md](docs/docker.md) for the host unit, compose/run commands,
 and verification steps. [`docker-compose.example.yml`](docker-compose.example.yml)
 is a ready-to-edit starting point.
-
-## Prior art
-
-A 2026-11-29 survey found an existing public project —
-[`karaage0703/xangi`](https://github.com/karaage0703/xangi) — that combines an
-Antigravity CLI backend with an Even Terminal-compatible REST/SSE device API.
-This bridge is a narrower, newer ACP-based (`agy acp`) variant, not a first;
-details in [docs/prior-art.md](docs/prior-art.md).
 
 ## CLI Reference
 
