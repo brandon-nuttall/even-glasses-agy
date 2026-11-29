@@ -66,8 +66,8 @@ npx even-terminal-agy probe "Reply with only OK"
 <summary>Install from source</summary>
 
 ```bash
-git clone https://github.com/brandon-nuttall/even-glasses-agy.git
-cd even-glasses-agy
+git clone https://github.com/brandon-nuttall/even-terminal-agy.git
+cd even-terminal-agy
 npm install
 npm run build
 npm link   # optional: installs `even-terminal-agy` globally on PATH

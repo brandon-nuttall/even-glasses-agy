@@ -7,11 +7,11 @@
   "author": "Brandon Nuttall",
   "repository": {
     "type": "git",
-    "url": "https://github.com/brandon-nuttall/even-glasses-agy.git"
+    "url": "https://github.com/brandon-nuttall/even-terminal-agy.git"
   },
-  "homepage": "https://github.com/brandon-nuttall/even-glasses-agy#readme",
+  "homepage": "https://github.com/brandon-nuttall/even-terminal-agy#readme",
   "bugs": {
-    "url": "https://github.com/brandon-nuttall/even-glasses-agy/issues"
+    "url": "https://github.com/brandon-nuttall/even-terminal-agy/issues"
   },
   "bin": {
     "even-terminal-agy": "./dist/cli.js"
