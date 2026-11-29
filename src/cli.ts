@@ -19,6 +19,7 @@ import {
 import { resolveWireProvider } from "./even/events.js";
 import { getLanAddress, getTailscaleIp, printPairingBanner, resolveHost } from "./net.js";
 import { startServer } from "./server/server.js";
+import { formatSidecarStatus, getSidecarStatus, installSidecar, uninstallSidecar } from "./sidecar.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(readFileSync(join(__dirname, "../package.json"), "utf8")) as {
@@ -26,7 +27,7 @@ const pkg = JSON.parse(readFileSync(join(__dirname, "../package.json"), "utf8"))
 };
 
 interface ParsedCli {
-  command: "start" | "config" | "doctor" | "probe" | "help" | "version";
+  command: "start" | "config" | "doctor" | "probe" | "sidecar" | "help" | "version";
   positionals: string[];
   flags: {
     port?: number;
@@ -119,7 +120,7 @@ function parseArgs(argv: string[]): ParsedCli {
   }
 
   const first = positionals[0];
-  if (first === "start" || first === "config" || first === "doctor" || first === "probe") {
+  if (first === "start" || first === "config" || first === "doctor" || first === "probe" || first === "sidecar") {
     return { command: first, positionals: positionals.slice(1), flags };
   }
   return { command: "start", positionals, flags };
@@ -142,6 +143,7 @@ Usage:
   even-terminal-agy config [key] [value] [--reset]
   even-terminal-agy doctor [--agy-bin <path>]
   even-terminal-agy probe "<prompt>"
+  even-terminal-agy sidecar <install|uninstall|status>
 
 Options:
   -p, --port <n>                     Server port (default: 3456)
@@ -413,6 +415,42 @@ async function runStart(parsed: ParsedCli): Promise<void> {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
+async function runSidecar(parsed: ParsedCli): Promise<void> {
+  const action = parsed.positionals[0] ?? "status";
+  if (action === "status") {
+    console.log(formatSidecarStatus(getSidecarStatus()));
+    return;
+  }
+  if (action === "install") {
+    const res = installSidecar();
+    console.log(`[sidecar] Linked plugin: ${res.pluginLinkPath} -> ${res.pluginSourceDir}`);
+    console.log(`[sidecar] Enabled even-glasses plugin & sidecar in ${res.configPath}`);
+    if (res.warning) {
+      console.warn(`[sidecar] Warning: ${res.warning}`);
+    } else {
+      console.log(`[sidecar] Antigravity Desktop will now auto-start even-terminal-agy.`);
+    }
+    return;
+  }
+  if (action === "uninstall") {
+    const res = uninstallSidecar();
+    if (res.removedLink) {
+      console.log(`[sidecar] Removed plugin symlink: ${res.pluginLinkPath}`);
+    }
+    if (res.updatedConfig) {
+      console.log(`[sidecar] Disabled even-glasses plugin & sidecar in ${res.configPath}`);
+    }
+    if (res.warning) {
+      console.warn(`[sidecar] Warning: ${res.warning}`);
+    }
+    if (!res.removedLink && !res.updatedConfig) {
+      console.log(`[sidecar] Nothing to remove (sidecar was not installed).`);
+    }
+    return;
+  }
+  throw new Error(`Unknown sidecar subcommand "${action}". Use: install, uninstall, or status`);
+}
+
 async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2));
   switch (parsed.command) {
@@ -430,6 +468,9 @@ async function main(): Promise<void> {
       return;
     case "probe":
       await runProbe(parsed);
+      return;
+    case "sidecar":
+      await runSidecar(parsed);
       return;
     case "start":
       await runStart(parsed);

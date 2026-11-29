@@ -35,3 +35,17 @@ export { createMessageBus } from "./server/bus.js";
 export type { MessageBus } from "./server/bus.js";
 export { INFO_AUTH_ERROR, startServer } from "./server/server.js";
 export type { BridgeServerHandle, BridgeServerOptions } from "./server/server.js";
+export {
+  PLUGIN_ID,
+  SIDECAR_ID,
+  formatSidecarStatus,
+  getSidecarStatus,
+  installSidecar,
+  uninstallSidecar,
+} from "./sidecar.js";
+export type {
+  SidecarInstallResult,
+  SidecarOptions,
+  SidecarStatus,
+  SidecarUninstallResult,
+} from "./sidecar.js";

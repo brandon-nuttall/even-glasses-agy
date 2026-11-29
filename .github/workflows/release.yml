@@ -48,6 +48,13 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           npm version "$VERSION" --no-git-tag-version --allow-same-version
+          RELEASE_VERSION="$VERSION" node -e '
+            const fs = require("node:fs");
+            const p = "agy-plugin/even-glasses/plugin.json";
+            const data = JSON.parse(fs.readFileSync(p, "utf8"));
+            data.version = process.env.RELEASE_VERSION;
+            fs.writeFileSync(p, JSON.stringify(data, null, 2) + "\n");
+          '
 
       - name: Typecheck, build, and test
         run: npm run prepublishOnly

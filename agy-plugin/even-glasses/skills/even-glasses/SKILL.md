@@ -42,17 +42,17 @@ Scan the printed QR code in the **Even App -> Terminal Mode** on the phone.
 ## Sidecar Lifecycle
 
 To run the bridge automatically alongside Antigravity Desktop App:
-1. Ensure `even-terminal-agy` is linked globally (`npm link` inside the repo).
-2. Symlink or copy this plugin into `~/.gemini/config/plugins/even-glasses`.
-3. Enable the sidecar in `~/.gemini/config/config.json`:
+1. Ensure `even-terminal-agy` is installed globally (`npm install -g even-terminal-agy`, or `npm link` from source).
+2. Configure network mode and pair once interactively (`even-terminal-agy config network tailscale && even-terminal-agy --tailscale`).
+3. Enable the sidecar:
 
-   ```json
-   {
-     "plugins": {
-       "even-glasses": { "enabled": true }
-     },
-     "sidecars": {
-       "even-glasses/even-terminal": { "enabled": true }
-     }
-   }
+   ```bash
+   even-terminal-agy sidecar install
+   even-terminal-agy sidecar status
    ```
+
+To disable and remove it cleanly:
+
+```bash
+even-terminal-agy sidecar uninstall
+```

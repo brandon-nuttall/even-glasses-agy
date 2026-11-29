@@ -89,7 +89,7 @@ Running `even-terminal-agy` in a terminal works great interactively. If you want
 
 ### Option A: Antigravity Desktop App Sidecar
 
-Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity Desktop App is open (restarts on crash, stops when you quit the app):
+Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity Desktop App is open (hot-starts on enable, restarts on crash, and stops cleanly when you quit the app):
 
 1. Install the CLI globally (`npm install -g even-terminal-agy`, or `npm link` from a source checkout).
 2. Save your preferred network mode and pair once interactively (since the sidecar runs headless with `--no-qr`):
@@ -99,17 +99,19 @@ Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity De
    even-terminal-agy --tailscale                # scan the QR code once, then Ctrl+C
    ```
 
-3. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`:
+3. Register and enable the bundled plugin & sidecar automatically:
 
    ```bash
-   mkdir -p ~/.gemini/config/plugins
-   # If installed globally via npm:
-   ln -s "$(npm root -g)/even-terminal-agy/agy-plugin/even-glasses" ~/.gemini/config/plugins/even-glasses
-   # Or from a local git clone:
-   # ln -s "$(pwd)/agy-plugin/even-glasses" ~/.gemini/config/plugins/even-glasses
+   even-terminal-agy sidecar install
    ```
 
-4. Enable the plugin and sidecar in `~/.gemini/config/config.json`:
+   Use `even-terminal-agy sidecar status` to inspect or `even-terminal-agy sidecar uninstall` to disable and remove it cleanly.
+
+<details>
+<summary>Manual sidecar setup (what <code>sidecar install</code> does)</summary>
+
+1. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`.
+2. Merge into `~/.gemini/config/config.json`:
 
    ```json
    {
@@ -121,6 +123,8 @@ Runs `even-terminal-agy start --no-qr` automatically whenever the Antigravity De
      }
    }
    ```
+
+</details>
 
 ### Option B: Docker + Host ACP Socket
 
@@ -156,6 +160,7 @@ even-terminal-agy [start] [options]
 even-terminal-agy config [key] [value] [--reset]
 even-terminal-agy doctor [--agy-bin <path>]
 even-terminal-agy probe "<prompt>"
+even-terminal-agy sidecar <install|uninstall|status>
 ```
 
 | Flag | Description |
