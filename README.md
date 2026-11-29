@@ -37,6 +37,34 @@ Connect **Google Antigravity (`agy`)** to **Even Realities G2 smart glasses + R1
 
 ## Quick Start
 
+Run directly with `npx` (no clone required):
+
+```bash
+# Verify your environment and `agy acp` connection:
+npx even-terminal-agy doctor
+
+# Start the bridge and scan the QR code in Even App → Terminal Mode:
+npx even-terminal-agy --lan        # same Wi-Fi LAN
+npx even-terminal-agy --tailscale  # over Tailscale (recommended away from desk)
+```
+
+Or install globally:
+
+```bash
+npm install -g even-terminal-agy
+even-terminal-agy doctor
+even-terminal-agy --tailscale
+```
+
+Run a one-shot live ACP sanity probe from your terminal:
+
+```bash
+npx even-terminal-agy probe "Reply with only OK"
+```
+
+<details>
+<summary>Install from source</summary>
+
 ```bash
 git clone https://github.com/brandon-nuttall/even-glasses-agy.git
 cd even-glasses-agy
@@ -45,27 +73,7 @@ npm run build
 npm link   # optional: installs `even-terminal-agy` globally on PATH
 ```
 
-Verify your environment and `agy acp` connection:
-
-```bash
-even-terminal-agy doctor
-```
-
-Start the bridge and scan the QR code in **Even App → Terminal Mode**:
-
-```bash
-# Same Wi-Fi LAN:
-even-terminal-agy --lan
-
-# Over Tailscale (recommended for walking around / away from desk):
-even-terminal-agy --tailscale
-```
-
-Run a one-shot live ACP sanity probe from your terminal:
-
-```bash
-even-terminal-agy probe "Reply with only OK"
-```
+</details>
 
 ## Docker
 
@@ -142,7 +150,7 @@ Environment variables:
 
 To run `even-terminal-agy` automatically whenever Antigravity Desktop App is running:
 
-1. Link the CLI globally (`npm link` in this repo).
+1. Install the CLI globally (`npm install -g even-terminal-agy`, or `npm link` from a source checkout).
 2. Symlink `agy-plugin/even-glasses` into `~/.gemini/config/plugins/even-glasses`:
 
    ```bash
