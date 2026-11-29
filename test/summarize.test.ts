@@ -61,9 +61,9 @@ describe("smart tool summarization", () => {
       Description: "Check container and npm status",
       Script: script,
     });
+    expect(detail.length).toBeLessThanOrEqual(MAX_SUMMARY_LENGTH);
     expect(detail).toContain("Check container and npm status");
-    expect(detail).toContain("cwd: /home/user/even-terminal-agy");
+    expect(detail).toContain("[even-terminal-agy]");
     expect(detail).toContain("docker ps --filter name=even");
-    expect(detail).toContain("npm view even-terminal-agy version");
   });
 });

@@ -1,7 +1,7 @@
 import type { ToolCallContent, ToolCallLocation, ToolKind } from "../acp/types.js";
 
 export const MAX_SUMMARY_LENGTH = 160;
-const MAX_DETAIL_LENGTH = 600;
+export const MAX_DETAIL_LENGTH = 160;
 
 function oneLine(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -171,35 +171,6 @@ function extractWorkflowScriptHeadline(script: string): string {
     }
   }
   return oneLine(script);
-}
-
-function extractWorkflowScriptBody(script: string, maxChars: number): string {
-  const meaningful: string[] = [];
-  for (const rawLine of script.split(/\r?\n/)) {
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-    if (/^(?:import|from)\s+/.test(trimmed)) continue;
-    meaningful.push(rawLine.trimEnd());
-  }
-  const source = meaningful.length > 0 ? meaningful : script.split(/\r?\n/).filter((l) => l.trim());
-  const out: string[] = [];
-  let len = 0;
-
-  for (const line of source) {
-    const nextLen = len + (out.length > 0 ? 1 : 0) + line.length;
-    if (nextLen > maxChars) {
-      if (out.length === 0) {
-        out.push(truncateText(line, maxChars));
-      } else {
-        out.push("...");
-      }
-      break;
-    }
-    out.push(line);
-    len = nextLen;
-  }
-
-  return out.join("\n");
 }
 
 function isRedundantRunTitle(title: string, rawName?: string | null, displayName?: string): boolean {
@@ -394,22 +365,23 @@ export function detailFromToolCall(
   const workflowScriptPath = pickString(input, "ScriptPath", "script_path");
   const workflowScript = pickString(input, "Script", "script");
   if (workflowDesc || workflowScriptPath || workflowScript) {
-    const sections: string[] = [];
-    if (workflowDesc) sections.push(workflowDesc);
     const cwd = pickString(input, "Cwd", "cwd");
-    if (cwd) sections.push(`cwd: ${cwd}`);
-    if (workflowScriptPath) {
-      sections.push(`script: ${workflowScriptPath}`);
-    } else if (workflowScript) {
-      const used = sections.join("\n").length;
-      const remaining = Math.max(120, MAX_DETAIL_LENGTH - used - 2);
-      const body = extractWorkflowScriptBody(workflowScript, remaining);
-      if (body) sections.push(body);
+    const cwdTag = cwd ? `[${baseFileName(cwd)}] ` : "";
+    const scriptHint = workflowScriptPath
+      ? `${cwdTag}${baseFileName(workflowScriptPath)}`
+      : workflowScript
+        ? `${cwdTag}${extractWorkflowScriptHeadline(workflowScript)}`
+        : cwdTag.trim();
+
+    if (workflowDesc && scriptHint) {
+      const descLine = truncateText(workflowDesc, MAX_DETAIL_LENGTH);
+      const remaining = MAX_DETAIL_LENGTH - descLine.length - 1;
+      if (remaining >= 20) {
+        return `${descLine}\n${truncateText(scriptHint, remaining)}`;
+      }
+      return descLine;
     }
-    const joined = sections.join("\n");
-    return joined.length > MAX_DETAIL_LENGTH
-      ? `${joined.slice(0, MAX_DETAIL_LENGTH - 3).trimEnd()}...`
-      : joined;
+    return truncateText(workflowDesc || scriptHint, MAX_DETAIL_LENGTH);
   }
 
   const candidate = pickString(
@@ -432,18 +404,13 @@ export function detailFromToolCall(
     "content",
   );
   if (candidate) {
-    return candidate.length > MAX_DETAIL_LENGTH
-      ? `${candidate.slice(0, MAX_DETAIL_LENGTH - 3).trimEnd()}...`
-      : candidate;
+    return truncateText(candidate, MAX_DETAIL_LENGTH);
   }
   if (locations?.[0]?.path) {
     const loc = locations[0];
-    return loc.line ? `${loc.path}:${loc.line}` : loc.path;
+    return truncateText(loc.line ? `${loc.path}:${loc.line}` : loc.path, MAX_DETAIL_LENGTH);
   }
-  const cleanTitle = oneLine(title);
-  return cleanTitle.length > MAX_DETAIL_LENGTH
-    ? `${cleanTitle.slice(0, MAX_DETAIL_LENGTH - 3).trimEnd()}...`
-    : cleanTitle;
+  return truncateText(title, MAX_DETAIL_LENGTH);
 }
 
 export function stringifyToolOutput(
